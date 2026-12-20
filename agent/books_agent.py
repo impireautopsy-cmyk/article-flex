@@ -28,7 +28,9 @@ EXCERPT_WORDS = 1200
 START_PHRASES = {"2701": "Call me Ishmael."}
 
 HEADING_RE = re.compile(r"^\s*(CHAPTER|Chapter|Letter|LETTER|BOOK|Book|PART|Part)\s+[\w.]+", re.M)
-BRACKET_NOTE_RE = re.compile(r"\[(Illustration|Copyright)[^\]]*\]")
+# Matches Gutenberg notes such as [Illustration: ...] and [_Copyright 1894 ..._],
+# with or without an underscore after the opening bracket.
+BRACKET_NOTE_RE = re.compile(r"\[_?(Illustration|Copyright)[^\]]*\]")
 
 PAGE = """<!DOCTYPE html>
 <html lang="en">
