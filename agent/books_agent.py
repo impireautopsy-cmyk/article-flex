@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""KB books.
+"""KB books agent.
 
 Finds new public-domain books on Project Gutenberg, writes draft pages to
 drafts/, and publishes only the drafts listed in agent/approved.txt.
@@ -24,7 +24,11 @@ USER_AGENT = "ArticleFlexBot/0.1"
 MAX_NEW_PER_RUN = 5
 EXCERPT_WORDS = 1200
 
+# Known opening phrases, used when the front matter is hard to separate.
+START_PHRASES = {"2701": "Call me Ishmael."}
+
 HEADING_RE = re.compile(r"^\s*(CHAPTER|Chapter|Letter|LETTER|BOOK|Book|PART|Part)\s+[\w.]+", re.M)
+BRACKET_NOTE_RE = re.compile(r"\[(Illustration|Copyright)[^\]]*\]")
 
 PAGE = """<!DOCTYPE html>
 <html lang="en">
@@ -141,34 +145,51 @@ def is_prose(paragraph):
 
 
 def is_heading(paragraph):
-    """True for a paragraph made only of chapter or letter headings, such as a table of contents."""
+    """True for a paragraph made only of chapter or letter headings."""
     lines = [l.strip() for l in paragraph.split("\n") if l.strip()]
     return bool(lines) and all(HEADING_RE.match(l) for l in lines)
 
 
+def clean_text(paragraph):
+    """Remove Gutenberg illustration and copyright notes, and drop empty lines."""
+    cleaned = BRACKET_NOTE_RE.sub("", paragraph)
+    lines = [l.strip() for l in cleaned.split("\n") if l.strip()]
+    return "\n".join(lines)
+
+
 def format_para(paragraph):
-    """Keep line breaks for verse; join hard-wrapped prose into one line."""
+    """Keep line breaks for verse, join hard-wrapped prose, and turn _italic_ into <em>."""
     lines = [line.strip() for line in paragraph.split("\n") if line.strip()]
     if len(lines) > 1 and sum(len(l) for l in lines) / len(lines) < 55:
-        return "<br>\n      ".join(html.escape(l) for l in lines)
-    return html.escape(" ".join(lines))
+        joined = "<br>\n      ".join(html.escape(l) for l in lines)
+    else:
+        joined = html.escape(" ".join(lines))
+    return re.sub(r"_([^_<>]+?)_", r"<em>\1</em>", joined)
 
 
-def excerpt(text):
+def excerpt(text, book_id=""):
     start = re.search(r"\*\*\*\s*START OF.*?\*\*\*", text, re.S)
     end = re.search(r"\*\*\*\s*END OF.*?\*\*\*", text, re.S)
     body = text
     if start:
         body = text[start.end():end.start() if end else len(text)]
+
+    phrase = START_PHRASES.get(book_id)
+    started = False
+    if phrase and phrase in body:
+        body = body[body.index(phrase):]
+        started = True
+
     raw = [p.strip() for p in re.split(r"\n\s*\n", body)]
+    raw = [clean_text(p) for p in raw if p.strip()]
     raw = [p for p in raw if p]
-    chosen, words, started, after_heading = [], 0, False, False
+
+    chosen, words, after_heading = [], 0, False
     for p in raw:
         if is_heading(p):
             after_heading = True
             continue
         if not started:
-            # Start only at prose that follows a chapter heading.
             if not (after_heading and is_prose(p)):
                 continue
             started = True
@@ -246,7 +267,7 @@ def main():
         except Exception as err:
             print(f"skip {book_id}: {err}")
             continue
-        paragraphs = excerpt(text)
+        paragraphs = excerpt(text, book_id)
         if not paragraphs:
             print(f"skip {book_id}: no readable text")
             continue
