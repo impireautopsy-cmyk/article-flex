@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""KB books agent.
+"""KB books.
 
 Finds new public-domain books on Project Gutenberg, writes draft pages to
 drafts/, and publishes only the drafts listed in agent/approved.txt.
@@ -23,6 +23,8 @@ TEXT_URL = "https://www.gutenberg.org/cache/epub/{id}/pg{id}.txt"
 USER_AGENT = "ArticleFlexBot/0.1"
 MAX_NEW_PER_RUN = 5
 EXCERPT_WORDS = 1200
+
+HEADING_RE = re.compile(r"^\s*(CHAPTER|Chapter|Letter|LETTER|BOOK|Book|PART|Part)\s+[\w.]+", re.M)
 
 PAGE = """<!DOCTYPE html>
 <html lang="en">
@@ -138,6 +140,12 @@ def is_prose(paragraph):
     return capitalized / len(words) < 0.2
 
 
+def is_heading(paragraph):
+    """True for a paragraph made only of chapter or letter headings, such as a table of contents."""
+    lines = [l.strip() for l in paragraph.split("\n") if l.strip()]
+    return bool(lines) and all(HEADING_RE.match(l) for l in lines)
+
+
 def format_para(paragraph):
     """Keep line breaks for verse; join hard-wrapped prose into one line."""
     lines = [line.strip() for line in paragraph.split("\n") if line.strip()]
@@ -154,10 +162,14 @@ def excerpt(text):
         body = text[start.end():end.start() if end else len(text)]
     raw = [p.strip() for p in re.split(r"\n\s*\n", body)]
     raw = [p for p in raw if p]
-    chosen, words, started = [], 0, False
+    chosen, words, started, after_heading = [], 0, False, False
     for p in raw:
+        if is_heading(p):
+            after_heading = True
+            continue
         if not started:
-            if not is_prose(p):
+            # Start only at prose that follows a chapter heading.
+            if not (after_heading and is_prose(p)):
                 continue
             started = True
         if words >= EXCERPT_WORDS:
