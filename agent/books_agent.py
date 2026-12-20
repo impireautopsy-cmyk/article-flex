@@ -29,7 +29,7 @@ START_PHRASES = {"2701": "Call me Ishmael."}
 
 HEADING_RE = re.compile(r"^\s*(CHAPTER|Chapter|Letter|LETTER|BOOK|Book|PART|Part)\s+[\w.]+", re.M)
 # Matches Gutenberg notes such as [Illustration: ...] and [_Copyright 1894 ..._],
-# with or without an underscore after the opening bracket.
+# including notes that run across several lines.
 BRACKET_NOTE_RE = re.compile(r"\[_?(Illustration|Copyright)[^\]]*\]")
 
 PAGE = """<!DOCTYPE html>
@@ -152,11 +152,13 @@ def is_heading(paragraph):
     return bool(lines) and all(HEADING_RE.match(l) for l in lines)
 
 
-def clean_text(paragraph):
-    """Remove Gutenberg illustration and copyright notes, and drop empty lines."""
-    cleaned = BRACKET_NOTE_RE.sub("", paragraph)
-    lines = [l.strip() for l in cleaned.split("\n") if l.strip()]
-    return "\n".join(lines)
+def clean_paragraph(paragraph):
+    """Tidy one paragraph's lines. Returns an empty string if nothing readable is left."""
+    lines = [l.strip() for l in paragraph.split("\n") if l.strip()]
+    result = "\n".join(lines)
+    if not re.search(r"[A-Za-z]", result):
+        return ""
+    return result
 
 
 def format_para(paragraph):
@@ -182,8 +184,11 @@ def excerpt(text, book_id=""):
         body = body[body.index(phrase):]
         started = True
 
+    # Remove notes from the whole text first, so notes that span paragraphs are fully removed.
+    body = BRACKET_NOTE_RE.sub("", body)
+
     raw = [p.strip() for p in re.split(r"\n\s*\n", body)]
-    raw = [clean_text(p) for p in raw if p.strip()]
+    raw = [clean_paragraph(p) for p in raw if p.strip()]
     raw = [p for p in raw if p]
 
     chosen, words, after_heading = [], 0, False
