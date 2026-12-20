@@ -8,6 +8,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: books-agent
+  cancel-in-progress: false
+
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -27,5 +31,6 @@ jobs:
             echo "No changes"
           else
             git commit -m "Books agent update"
+            git pull --rebase origin main
             git push
           fi
