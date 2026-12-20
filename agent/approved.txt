@@ -1,1 +1,5 @@
-# Add one draft name per line to publish it. Example: 1342-pride-and-prejudice
+# Add one draft name per line to publish it.
+11-alice-s-adventures-in-wonderland
+1342-pride-and-prejudice
+2701-moby-dick-or-the-whale
+84-frankenstein-or-the-modern-prometheus
