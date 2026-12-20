@@ -1,0 +1,1 @@
+# Add one draft name per line to publish it. Example: 1342-pride-and-prejudice
